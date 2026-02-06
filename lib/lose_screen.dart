@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:guess_number/number_guess.dart';
 
 class LoseScreen extends StatelessWidget {
   const LoseScreen({
@@ -21,7 +20,10 @@ class LoseScreen extends StatelessWidget {
             width: double.infinity,
             child: Text(
               'You Lost!!',
-              style: TextStyle(color: const Color.fromARGB(255, 249, 69, 56), fontSize: 36),
+              style: TextStyle(
+                color: const Color.fromARGB(255, 249, 69, 56),
+                fontSize: 36,
+              ),
               textAlign: TextAlign.center,
             ),
           ),
@@ -55,9 +57,7 @@ class LoseScreen extends StatelessWidget {
             width: double.infinity,
             child: ElevatedButton(
               onPressed: () {
-                Navigator.of(
-                  context,
-                ).push(MaterialPageRoute(builder: (ctx) => NumberGuess()));
+                Navigator.pop(context);
               },
               style: ElevatedButton.styleFrom(
                 elevation: 6,
