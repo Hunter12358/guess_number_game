@@ -1,11 +1,11 @@
 import 'dart:math';
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:guess_number/lose_screen.dart';
 import 'package:guess_number/win_screen.dart';
 
-class NumberGuess extends StatefulWidget {
+class NumberGuess extends ConsumerStatefulWidget {
   const NumberGuess({
     super.key,
     required this.difficultyAttempt,
@@ -16,16 +16,16 @@ class NumberGuess extends StatefulWidget {
   final int numberDomain;
 
   @override
-  State<NumberGuess> createState() {
-    return _NumberGuessState();
-  }
+  ConsumerState<NumberGuess> createState() => _NumberGuessState();
 }
 
-class _NumberGuessState extends State<NumberGuess> {
-  var numberController = TextEditingController();
+class _NumberGuessState extends ConsumerState<NumberGuess> {
+  final numberController = TextEditingController();
   String result = "Result Here:";
   bool? lastResult;
+  bool _isNewHighScore = false; // Track if the user beat the high score
   List<int> userAnswers = [];
+
   late int domain;
   late int randomNum;
   late int attempts;
@@ -39,54 +39,72 @@ class _NumberGuessState extends State<NumberGuess> {
   }
 
   bool isCorrectNumber() {
-    int? userNum = int.tryParse(numberController.text.trim());
+    final userNum = int.tryParse(numberController.text.trim());
 
     if (userNum == null) {
       result = 'Please enter a valid number';
       return false;
     }
+
     userAnswers.add(userNum);
+
     if (userNum == randomNum) {
       result = "Correct";
       return true;
     }
+
     attempts--;
 
     if (userNum > randomNum) {
       result = "Too High, try a smaller number";
-      return false;
-    } else if (userNum < randomNum) {
-      result = "Too low, try a higher number";
-      return false;
+    } else {
+      result = "Too Low, try a higher number";
     }
 
-    return true;
+    return false;
   }
 
   @override
   void dispose() {
-    super.dispose();
     numberController.dispose();
+    super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
+    final bestScore = ref.watch(bestScoreProvider);
+
+    // Win case
     if (lastResult == true) {
+      final denom = widget.difficultyAttempt == 0
+          ? 1
+          : widget.difficultyAttempt;
+      final newScore = ((attempts / denom) * 100).round();
+
       return WinScreen(
         score: userAnswers,
         remainingAttempts: attempts,
         maxAttempts: widget.difficultyAttempt,
+        isNewHighScore: _isNewHighScore,
+        newScore: newScore,
       );
     }
+
+    // Lose case
     if (attempts == 0) {
       return LoseScreen(correctNumber: randomNum, answerHistory: userAnswers);
     }
+
+    // Main game UI
     return Scaffold(
       backgroundColor: Colors.blueGrey,
-      appBar: AppBar(shadowColor: Colors.red,
+      appBar: AppBar(
         forceMaterialTransparency: true,
         foregroundColor: Colors.white,
-        title: Text('Guess the Number',style: TextStyle(color: Colors.white,fontSize: 26),),
+        title: const Text(
+          'Guess the Number',
+          style: TextStyle(color: Colors.white, fontSize: 26),
+        ),
         centerTitle: true,
         actions: [
           ElevatedButton(
@@ -94,77 +112,99 @@ class _NumberGuessState extends State<NumberGuess> {
               ScaffoldMessenger.of(context).showSnackBar(
                 SnackBar(
                   content: Text(
-                    'Number is ${randomNum % 2 == 0 ? 'even' : 'Odd'}',
-                    style: TextStyle(
-                      color: const Color.fromARGB(255, 3, 202, 9),
+                    'Number is ${randomNum % 2 == 0 ? 'even' : 'odd'}',
+                    style: const TextStyle(
+                      color: Color.fromARGB(255, 3, 202, 9),
                       fontSize: 26,
                     ),
                     textAlign: TextAlign.center,
                   ),
+                  duration: const Duration(seconds: 2),
                 ),
               );
             },
             style: ElevatedButton.styleFrom(
               backgroundColor: Colors.blue,
-              foregroundColor: const Color.fromARGB(255, 255, 235, 164),
+              foregroundColor: const Color.fromARGB(255, 245, 225, 155),
             ),
-            child: Text('Hint', style: TextStyle(fontSize: 22)),
+            child: const Text('Hint', style: TextStyle(fontSize: 22)),
           ),
         ],
       ),
-
       body: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           Text(
-            'Pick a number between 0 and $domain',
+            'Best Score: $bestScore',
+            style: const TextStyle(
+              color: Color.fromARGB(255, 59, 27, 66),
+              fontSize: 22,
+            ),
+          ),
+          Text(
+            'Pick a number between 1 and $domain',
             textAlign: TextAlign.center,
-            style: TextStyle(
+            style: const TextStyle(
               fontSize: 26,
-              color: const Color.fromARGB(255, 255, 239, 93),
+              color: Color.fromARGB(255, 97, 2, 62),
               fontWeight: FontWeight.w500,
             ),
           ),
-          SizedBox(height: 200),
+          const SizedBox(height: 200),
           Text(
             '$attempts attempt(s) left',
-            style: TextStyle(fontSize: 18, color: Colors.black),
+            style: const TextStyle(fontSize: 18, color: Colors.black),
           ),
           TextField(
             onEditingComplete: () {
-              setState(() {
-                lastResult = isCorrectNumber();
-                numberController.clear();
-              });
+              final correct = isCorrectNumber();
+              numberController.clear();
+
+              if (correct) {
+                final denom = widget.difficultyAttempt == 0
+                    ? 1
+                    : widget.difficultyAttempt;
+                final newScore = ((attempts / denom) * 100).round();
+
+                // Update the best score provider and save the result
+                final isNew = ref
+                    .read(bestScoreProvider.notifier)
+                    .setHighScore(newScore);
+
+                setState(() {
+                  lastResult = true;
+                  _isNewHighScore = isNew;
+                });
+              } else {
+                setState(
+                  () {},
+                ); // refresh UI for remaining attempts and result text
+              }
             },
             controller: numberController,
             keyboardType: TextInputType.number,
-            style: TextStyle(fontSize: 20, fontWeight: FontWeight.w500),
+            style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w500),
             decoration: InputDecoration(
-              hint: Text(
-                'Guess the number here..',
-                textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 18),
-              ),
+              hintText: 'Guess the number here..',
               hintStyle: TextStyle(color: Colors.blue.shade500),
               filled: true,
               fillColor: Colors.grey.shade200,
-              contentPadding: EdgeInsets.symmetric(
+              contentPadding: const EdgeInsets.symmetric(
                 horizontal: 18,
                 vertical: 18,
               ),
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(28),
-                borderSide: BorderSide(color: Colors.red, width: 2),
+                borderSide: const BorderSide(color: Colors.red, width: 2),
               ),
             ),
             inputFormatters: [FilteringTextInputFormatter.digitsOnly],
           ),
-          SizedBox(height: 20),
+          const SizedBox(height: 20),
           if (userAnswers.isNotEmpty)
             Text(
               'You chose: ${userAnswers.last}',
-              style: TextStyle(fontSize: 24),
+              style: const TextStyle(fontSize: 24),
             ),
           Text(
             result,
@@ -172,10 +212,10 @@ class _NumberGuessState extends State<NumberGuess> {
               fontSize: 24,
               color: userAnswers.isEmpty
                   ? Colors.black
-                  : Color.fromARGB(255, 125, 11, 3),
+                  : const Color.fromARGB(255, 125, 11, 3),
             ),
           ),
-          SizedBox(height: 30),
+          const SizedBox(height: 30),
         ],
       ),
     );

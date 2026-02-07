@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 class WinScreen extends StatelessWidget {
   const WinScreen({
@@ -6,28 +7,35 @@ class WinScreen extends StatelessWidget {
     required this.score,
     required this.maxAttempts,
     required this.remainingAttempts,
+    required this.isNewHighScore,
+    required this.newScore,
   });
   final List<int> score;
   final int maxAttempts;
   final int remainingAttempts;
+  final bool isNewHighScore;
+  final int newScore;
+
   @override
   Widget build(BuildContext context) {
-    int winScore() {
-      return ((remainingAttempts / maxAttempts) * 100).round();
-    }
-
     return Scaffold(
       backgroundColor: const Color.fromARGB(255, 231, 205, 126),
       body: Center(
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
+            if (isNewHighScore)
+              Text(
+                'New bestScore is: $newScore',
+                style: TextStyle(color: Colors.black, fontSize: 22),
+              ),
+            SizedBox(height: 20),
             Text(
               'You Won with ${score.length} attempts',
               style: TextStyle(color: Colors.black, fontSize: 24),
             ),
             Text(
-              'Your Score is: ${winScore()}',
+              'Your Score is: $newScore',
               style: TextStyle(
                 color: const Color.fromARGB(255, 66, 8, 166),
                 fontSize: 26,
@@ -45,7 +53,7 @@ class WinScreen extends StatelessWidget {
                   foregroundColor: Colors.white,
                   padding: EdgeInsets.symmetric(horizontal: 32, vertical: 14),
                   shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadiusGeometry.circular(14),
+                    borderRadius: BorderRadius.circular(14),
                   ),
                 ),
                 child: Text(
@@ -64,3 +72,22 @@ class WinScreen extends StatelessWidget {
     );
   }
 }
+
+class BestScoreProvider extends Notifier<int> {
+  @override
+  int build() {
+    return 0;
+  }
+
+  bool setHighScore(int newScore) {
+    if (newScore > state) {
+      state = newScore;
+      return true;
+    }
+    return false;
+  }
+}
+
+final bestScoreProvider = NotifierProvider<BestScoreProvider, int>(
+  () => BestScoreProvider(),
+);

@@ -65,7 +65,7 @@ class LoseScreen extends StatelessWidget {
                 foregroundColor: Colors.white,
                 padding: EdgeInsets.symmetric(horizontal: 32, vertical: 14),
                 shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadiusGeometry.circular(14),
+                  borderRadius: BorderRadius.circular(14),
                 ),
               ),
               child: Text(
